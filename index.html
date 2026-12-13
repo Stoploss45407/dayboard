@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dayboard - A Calm Task App</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body { font-family: Georgia, serif; background:#111827; color:#f9fafb; }
+  .phone { max-width:430px; margin:32px auto; background:#1f2937; border-radius:28px; padding:28px 24px 20px; min-height:720px; box-shadow:0 20px 50px rgba(0,0,0,.5); }
+  .tag { font-size:.75rem; letter-spacing:3px; text-transform:uppercase; color:#fbbf24; }
+  h1 { font-size:1.9rem; margin:8px 0 4px; }
+  .sub { color:#9ca3af; margin-bottom:22px; }
+  .screen { display:none; } .screen.active { display:block; }
+  .task { background:#374151; border-radius:14px; padding:16px; margin-bottom:12px; display:flex; gap:12px; align-items:flex-start; }
+  .task.done .t { text-decoration:line-through; color:#9ca3af; }
+  .task input[type=checkbox] { width:22px; height:22px; margin-top:2px; }
+  .t { font-size:1.05rem; } .m { color:#9ca3af; font-size:.9rem; }
+  label { display:block; margin:16px 0 6px; font-weight:bold; }
+  input[type=text], select { width:100%; padding:12px; border-radius:10px; border:1px solid #4b5563; background:#111827; color:#f9fafb; font-family:inherit; font-size:1rem; }
+  button.primary { width:100%; margin-top:22px; background:#b45309; color:#fff; border:none; padding:15px; border-radius:12px; font-size:1.05rem; font-weight:bold; cursor:pointer; }
+  .bar { height:16px; background:#374151; border-radius:999px; overflow:hidden; margin:12px 0 8px; }
+  .fill { height:100%; background:#f59e0b; width:0%; transition:width .4s; }
+  .big { font-size:3rem; font-weight:bold; color:#fbbf24; }
+  nav { display:flex; gap:8px; margin-top:26px; border-top:1px solid #374151; padding-top:16px; }
+  nav button { flex:1; background:none; border:none; color:#9ca3af; font-family:inherit; font-size:1rem; padding:10px; cursor:pointer; border-radius:10px; }
+  nav button.on { background:#374151; color:#fbbf24; font-weight:bold; }
+  .empty { color:#9ca3af; text-align:center; padding:30px 0; }
+</style></head><body>
+<div class="phone">
+  <div class="tag">Dayboard</div>
+  <h1 id="title">Today</h1>
+  <p class="sub" id="subtitle">A calm task app for remote workers.</p>
+
+  <section class="screen active" id="screen-today">
+    <div id="list"></div>
+  </section>
+
+  <section class="screen" id="screen-add">
+    <label for="name">Task</label>
+    <input type="text" id="name" placeholder="What needs doing?">
+    <label for="when">When</label>
+    <select id="when"><option>Morning</option><option>Afternoon</option><option>Evening</option></select>
+    <label for="energy">Energy needed</label>
+    <select id="energy"><option>Low</option><option>Medium</option><option>High</option></select>
+    <button class="primary" id="save">Add to today</button>
+  </section>
+
+  <section class="screen" id="screen-stats">
+    <p class="sub">Completion today</p>
+    <div class="big" id="pct">0%</div>
+    <div class="bar"><div class="fill" id="fill"></div></div>
+    <p id="counts"></p>
+    <p style="margin-top:20px" id="note"></p>
+    <button class="primary" id="reset">Start a fresh day</button>
+  </section>
+
+  <nav>
+    <button data-s="today" class="on">Today</button>
+    <button data-s="add">Add</button>
+    <button data-s="stats">Stats</button>
+  </nav>
+</div>
+<script>
+let tasks = JSON.parse(localStorage.getItem('dayboard') || 'null') || [
+  { t: 'Review overnight messages', m: 'Morning - Low energy', done: true },
+  { t: 'Finish evaluation batch', m: 'Morning - High energy', done: false },
+  { t: 'Apply to two fitting roles', m: 'Afternoon - Medium energy', done: false },
+  { t: 'Walk and clear my head', m: 'Evening - Low energy', done: false }
+];
+const titles = { today: ['Today', 'A calm task app for remote workers.'], add: ['Add a task', 'One task, one time of day, one energy level.'], stats: ['Your day so far', 'Progress without the guilt trip.'] };
+function save() { localStorage.setItem('dayboard', JSON.stringify(tasks)); }
+function render() {
+  const list = document.getElementById('list');
+  list.innerHTML = tasks.length ? '' : '<p class="empty">Nothing here. Add one small thing.</p>';
+  tasks.forEach((task, i) => {
+    const div = document.createElement('div');
+    div.className = 'task' + (task.done ? ' done' : '');
+    div.innerHTML = '<input type="checkbox" ' + (task.done ? 'checked' : '') + '><div><div class="t"></div><div class="m"></div></div>';
+    div.querySelector('.t').textContent = task.t;
+    div.querySelector('.m').textContent = task.m;
+    div.querySelector('input').onchange = e => { tasks[i].done = e.target.checked; save(); render(); };
+    list.appendChild(div);
+  });
+  const done = tasks.filter(t => t.done).length;
+  const pct = tasks.length ? Math.round(done / tasks.length * 100) : 0;
+  document.getElementById('pct').textContent = pct + '%';
+  document.getElementById('fill').style.width = pct + '%';
+  document.getElementById('counts').textContent = done + ' of ' + tasks.length + ' tasks done.';
+  document.getElementById('note').textContent = pct === 100 ? 'Day complete. Rest is also work.' : pct >= 50 ? 'More than half. Keep it calm.' : 'Start with the smallest one.';
+}
+document.querySelectorAll('nav button').forEach(btn => {
+  btn.onclick = () => {
+    document.querySelectorAll('nav button').forEach(b => b.classList.remove('on'));
+    btn.classList.add('on');
+    document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+    document.getElementById('screen-' + btn.dataset.s).classList.add('active');
+    document.getElementById('title').textContent = titles[btn.dataset.s][0];
+    document.getElementById('subtitle').textContent = titles[btn.dataset.s][1];
+    render();
+  };
+});
+document.getElementById('save').onclick = () => {
+  const name = document.getElementById('name').value.trim();
+  if (!name) { document.getElementById('name').focus(); return; }
+  tasks.push({ t: name, m: document.getElementById('when').value + ' - ' + document.getElementById('energy').value + ' energy', done: false });
+  document.getElementById('name').value = '';
+  save(); render();
+  document.querySelector('nav button[data-s=today]').click();
+};
+document.getElementById('reset').onclick = () => { tasks.forEach(t => t.done = false); save(); render(); };
+render();
+</script>
+</body></html>
